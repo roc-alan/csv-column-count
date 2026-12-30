@@ -1,28 +1,30 @@
-// CSV column count: fields per line = commas outside double quotes + 1.
-// Single byte scan; a quote toggles the in-quotes flag, LF ends a line.
-const fs = require('node:fs');
-const path = require('node:path');
+import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 
-const inDir = '/input';
-const name = fs.readdirSync(inDir).find((n) => n.endsWith('.in'));
-const buf = fs.readFileSync(path.join(inDir, name));
+const name = readdirSync("/input")[0];
+const bytes = readFileSync("/input/" + name);
+const counts: number[] = [];
+let fields = 1;
+let insideQuotes = false;
 
-let inQuotes = false;
-let commas = 0; // commas seen outside quotes on the current line
-let out = '';
-let chunk = [];
-for (let i = 0; i < buf.length; i++) {
-  const b = buf[i];
-  if (b === 34) inQuotes = !inQuotes;
-  else if (b === 44 && !inQuotes) commas++;
-  else if (b === 10) {
-    chunk.push(commas + 1);
-    commas = 0;
-    inQuotes = false;
-    if (chunk.length === 8192) { out += chunk.join('\n') + '\n'; chunk = []; }
+const length = bytes.length;
+for (let index = 0; index < length; index++) {
+  const byte = bytes[index];
+  if (byte === 10) {
+    counts.push(fields);
+    fields = 1;
+    insideQuotes = false;
+  } else if (byte === 34) {
+    if (insideQuotes && bytes[index + 1] === 34) {
+      index++;
+    } else {
+      insideQuotes = !insideQuotes;
+    }
+  } else if (byte === 44 && !insideQuotes) {
+    fields++;
   }
 }
-if (chunk.length) out += chunk.join('\n') + '\n';
 
-fs.mkdirSync('/output', { recursive: true });
-fs.writeFileSync('/output/' + name.replace(/\.in$/, '.out'), out);
+writeFileSync(
+  "/output/" + name.replace(/\.in$/, ".out"),
+  counts.length === 0 ? "" : counts.join("\n") + "\n",
+);
